@@ -2293,6 +2293,10 @@ body main.sheet #teacherTable .cell-editor{width:100%!important;min-width:0!impo
 #ddoMenu[hidden]{display:none}
 #ddoMenu input{box-sizing:border-box;width:100%;padding:9px;font:16px Arial}
 #ddoMenu>div{max-height:45vh;overflow:auto}
+#ddoMenu .multi{display:flex;overflow:visible}
+#ddoMenu .multi button{background:#e8f0fe;font-weight:bold;text-align:center}
+#ddoMenu label{display:flex;gap:8px;align-items:center;padding:9px;border-bottom:1px solid #ddd;font:14px "Times New Roman",serif;cursor:pointer}
+#ddoMenu label input{width:18px;height:18px;flex:none;margin:0}
 #ddoMenu button{display:block;width:100%;margin:0;padding:10px;border:0;border-bottom:1px solid #ddd;border-radius:0;background:#fff;color:#000;text-align:left;font:14px "Times New Roman",serif}
 @media screen{#teacherTable tbody td:nth-child(6) .cell-editor::after,#teacherTable tbody td:nth-child(9) .cell-editor::after,#teacherTable tbody td:nth-child(10) .cell-editor::after,#teacherTable tbody td:nth-child(12) .cell-editor::after{content:" ▾";color:#06c}
 #teacherTable tbody td:nth-child(7) .cell-editor::after,#teacherTable tbody td:nth-child(11) .cell-editor::after,#teacherTable tbody td:nth-child(13) .cell-editor::after{content:" ▾";color:#06c}}
@@ -2367,6 +2371,42 @@ body main.sheet #teacherTable .cell-editor{width:100%!important;min-width:0!impo
       items.filter(i=>i.label.includes(s)).slice(0,100).forEach(i=>btn(i.label,i.pick));
     };
     q.oninput=draw; menu.append(q,list); draw(); menu.hidden=false;
+    if(col===5){
+      // ek saath kai teacher
+      let sch=val(eds(row)[8]); let pool=TD.filter(x=>x[0]);
+      if(sch&&pool.some(x=>x[1]===sch))pool=pool.filter(x=>x[1]===sch);
+      const sel=new Set(), top=document.createElement('div'); top.className='multi';
+      const mk=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;top.appendChild(b);return b};
+      const shown=()=>{const s=q.value.trim().toUpperCase();return (s?TD:pool).filter(x=>(x[0]+' — '+x[1]+' — '+x[2]).includes(s)).slice(0,100)};
+      const count=()=>go.textContent='✔ चुने हुए भरें ('+sel.size+')';
+      const go=mk('',()=>{
+        if(!sel.size){alert('पहले नाम पर टिक लगाइए।');return}
+        const same=(r,x)=>val(eds(r)[5])===x[0]&&val(eds(r)[9])===x[2];
+        const todo=[...sel].filter(x=>![...body.rows].some(r=>same(r,x)));
+        let i=row.sectionRowIndex, first=true;
+        todo.forEach(x=>{
+          if(!first){i++;while(i<body.rows.length&&val(eds(body.rows[i])[5]))i++}
+          first=false;
+          while(i>=body.rows.length){addRow();keep(false)}
+          fill(body.rows[i],x);
+        });
+        if(todo.length<sel.size)alert((sel.size-todo.length)+' नाम पहले से टेबल में हैं, उन्हें दोबारा नहीं जोड़ा।');
+        done();
+      });
+      mk('☑ सभी चुनें',()=>{const c=[...list.querySelectorAll('input')], on=c.some(x=>!x.checked);c.forEach(x=>{if(x.checked!==on)x.click()})});
+      const pickDraw=()=>{
+        list.textContent='';
+        const empty=document.createElement('button');empty.type='button';empty.textContent='— खाली —';empty.onclick=()=>{d.textContent='';done()};list.appendChild(empty);
+        const typed=q.value.trim().toUpperCase();
+        if(typed){const b=document.createElement('button');b.type='button';b.textContent='✎ यही लिखें: '+typed;b.onclick=()=>{d.textContent=typed;done()};list.appendChild(b)}
+        shown().forEach(x=>{
+          const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=sel.has(x);
+          c.onchange=()=>{c.checked?sel.add(x):sel.delete(x);count()};
+          l.append(c,document.createTextNode(x[0]+' — '+x[1]+(x[2]?' — '+x[2]:'')));list.appendChild(l);
+        });
+      };
+      q.oninput=pickDraw; menu.insertBefore(top,list); count(); pickDraw();
+    }
     const r=td.getBoundingClientRect();
     menu.style.left=Math.max(4,Math.min(r.left,document.documentElement.clientWidth-menu.offsetWidth-4))+scrollX+'px';
     menu.style.top=r.bottom+scrollY+'px';
