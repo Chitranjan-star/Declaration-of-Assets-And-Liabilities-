@@ -2561,6 +2561,9 @@ body main.sheet #teacherTable .cell-editor{width:100%!important;min-width:0!impo
   function fit(){
     const cx=document.createElement('canvas').getContext('2d');
     const set=(el,base)=>{
+      // jo cell badla nahi, use dobara mat naapo
+      const key=el.textContent+'|'+el.offsetWidth;
+      if(el._fk===key&&el.style.fontSize)return; el._fk=key;
       el.style.setProperty('font-size',base+'pt','important');
       const st=getComputedStyle(el);
       const av=el.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight)-2;
