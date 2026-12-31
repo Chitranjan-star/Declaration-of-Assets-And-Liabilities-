@@ -2662,5 +2662,93 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   set(!open);
 })();
 </script>
+<style id="ddoAddCss">
+#ddoMenu .newrow{display:block;width:100%;background:#e6f4ea;font-weight:bold}
+#ddoRowMenu{position:absolute;z-index:9999;background:#fff;border:1px solid #555;box-shadow:0 4px 12px #0004}
+#ddoRowMenu[hidden]{display:none}
+#ddoRowMenu button{display:block;width:100%;padding:10px 16px;border:0;border-bottom:1px solid #ddd;background:#fff;text-align:left;font:14px Arial;cursor:pointer}
+@media screen{#teacherTable tbody td:first-child{cursor:pointer}#teacherTable tbody td:first-child .cell-editor::after{content:" ⊕";color:#06c}}
+@media print{#ddoRowMenu{display:none!important}}
+</style>
+<script>
+(function(){
+  const t=document.getElementById('teacherTable'), body=t.tBodies[0], menu=document.getElementById('ddoMenu');
+  if(!menu)return;
+  const KEY='ddo_new';
+  const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
+  const ed=(r,i)=>r.cells[i].querySelector('.cell-editor');
+  let target=null;
+
+  // ---- beech me nayi line: Sr.No. par click ----
+  const rm=document.createElement('div'); rm.id='ddoRowMenu'; rm.hidden=true; document.body.appendChild(rm);
+  const renumber=()=>[...body.rows].forEach((r,i)=>{const e=ed(r,0);if(e&&e.textContent!==String(i+1))e.textContent=i+1});
+  function insert(ref,after){
+    const tmp=document.createElement('tbody'); addRow([],tmp);
+    const r=tmp.rows[0];
+    body.insertBefore(r,after?ref.nextSibling:ref); renumber(); rm.hidden=true;
+    // nayi line ke drop-down khali rahen
+    setTimeout(()=>{[6,10,12].forEach(i=>{const e=ed(r,i);if(e)e.textContent=''});if(typeof installRowHeightResizers==='function')installRowHeightResizers();
+      ed(r,5)?.dispatchEvent(new Event('input',{bubbles:true}));r.scrollIntoView({block:'nearest'})},50);
+  }
+  body.addEventListener('click',e=>{
+    const td=e.target.closest('td'); if(!td)return;
+    target=td; rm.hidden=true;
+    if(td.cellIndex!==0)return;
+    menu.hidden=true; rm.textContent='';
+    [['⬆ इसके ऊपर नई पंक्ति',false],['⬇ इसके नीचे नई पंक्ति',true]].forEach(([text,after])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=()=>insert(td.parentNode,after);rm.appendChild(b)});
+    const r=td.getBoundingClientRect(); rm.style.left=r.right+scrollX+'px'; rm.style.top=r.top+scrollY+'px'; rm.hidden=false;
+  },true);
+  document.addEventListener('click',e=>{if(!e.target.closest('#ddoRowMenu,#teacherTable td'))rm.hidden=true});
+
+  // ---- har drop-down me + New aur type ----
+  function put(v){
+    const col=target.cellIndex, d=target.querySelector('.cell-editor'); if(!d)return;
+    v=v.trim().toUpperCase(); if(!v)return;
+    const m=v.match(/^(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{4})$/);
+    if(col===11&&m)v=m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+m[3];
+    const all=load(); all[col]=all[col]||[];
+    if(!all[col].includes(v)){all[col].push(v);try{localStorage.setItem(KEY,JSON.stringify(all))}catch(e){}}
+    d.textContent=v; menu.hidden=true; d.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function decorate(){
+    const q=menu.querySelector('input[type=search]'); if(!q||!target)return;
+    const list=[...menu.children].find(c=>c.tagName==='DIV'&&!c.classList.contains('multi')); if(!list)return;
+    if(!q.dataset.ready){
+      q.dataset.ready='1'; q.placeholder='खोजें या नया type करें…';
+      q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();put(q.value)}});
+      const b=document.createElement('button');b.type='button';b.className='newrow';b.textContent='＋ New जोड़ें';
+      b.onclick=()=>{if(q.value.trim())put(q.value);else{q.placeholder='यहाँ नया लिखें, फिर + New दबाएँ';q.focus()}};
+      q.after(b); setTimeout(()=>q.focus({preventScroll:true}),0);
+    }
+    // "यही लिखें" ki jagah + New hi kaafi hai
+    list.querySelectorAll('button').forEach(b=>{if(b.textContent.startsWith('✎'))b.hidden=true});
+    if(list.querySelector('.mine'))return;
+    const s=q.value.trim().toUpperCase(), have=new Set([...list.querySelectorAll('button,label')].map(x=>x.textContent));
+    (load()[target.cellIndex]||[]).filter(v=>v.includes(s)&&!have.has(v)).reverse().forEach(v=>{
+      const b=document.createElement('button');b.type='button';b.className='mine';b.textContent=v;
+      b.onclick=ev=>{ev.stopPropagation();put(v)};list.prepend(b)});
+  }
+  new MutationObserver(decorate).observe(menu,{childList:true,subtree:true});
+
+  // ---- ek school ke sabhi teacher ek saath ----
+  function group(){
+    const rows=[...body.rows], blocks=new Map(), slots=[];
+    rows.forEach((r,i)=>{
+      // khali school wali line apni jagah par hi rahe
+      const s=(ed(r,8)?.textContent||'').trim().toUpperCase().replace(/\s+/g,' '); if(!s)return;
+      slots.push(i); if(!blocks.has(s))blocks.set(s,[]); blocks.get(s).push(r);
+    });
+    const want=rows.slice(); [...blocks.values()].flat().forEach((r,k)=>want[slots[k]]=r);
+    let moved=false;
+    want.forEach((r,i)=>{if(body.rows[i]!==r){body.insertBefore(r,body.rows[i]);moved=true}});
+    if(moved)renumber();
+  }
+  let timer; const later=()=>{clearTimeout(timer);timer=setTimeout(group,150)};
+  t.addEventListener('input',e=>{if(e.target.closest('td')?.cellIndex===8||e.target.closest('td')?.cellIndex===5||e.target.closest('td')?.cellIndex===9)later()});
+  new MutationObserver(later).observe(body,{childList:true});
+  addEventListener('load',()=>setTimeout(group,700));
+})();
+</script>
 </body>
 </html>
